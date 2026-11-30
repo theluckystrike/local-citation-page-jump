@@ -1,5 +1,5 @@
-import { PluginSettingTab, type SettingDefinitionItem } from 'obsidian';
-import { sponsorsSettingItems } from './license/github-obsidian';
+import { PluginSettingTab, type SettingDefinitionItem, type Setting } from 'obsidian';
+import { sponsorsSettingItems, proNoticeKind, renderProValueCard } from './license/github-obsidian';
 import { PRO_UI } from './pro';
 import type LocalCitationPageJumpPlugin from './main';
 import { helloSettingItems } from './hello/settings';
@@ -37,7 +37,7 @@ export class LocalCitationPageJumpSettingTab extends PluginSettingTab {
 			{ name: 'PDF property', desc: 'Exact vault path to a PDF, with the .pdf extension. Web URLs are refused.', control: { type: 'text', key: 'pdfProperty', defaultValue: 'pdf' } },
 			{ name: 'Page offset property', desc: 'Number property with an integer offset. A missing offset is zero.', control: { type: 'text', key: 'offsetProperty', defaultValue: 'page-offset' } },
 			{ name: 'Free v1', desc: 'The jump and preview commands are free. Folder maps and folder checks are planned. This version has no paid features. Do not sponsor to get those planned features.' },
-			...(this.plugin.pro ? sponsorsSettingItems(this.plugin.pro, PRO_UI) : []),
+			{ name: 'Pro catalog value', visible: () => !this.plugin.pro || proNoticeKind(this.plugin.pro) === 'pitch', render: (setting: Setting) => { setting.settingEl.empty(); renderProValueCard(setting.settingEl, { pluginId: 'local-citation-page-jump', surface: 'settings', detail: PRO_UI.proSummary }); } }, ...(this.plugin.pro ? sponsorsSettingItems(this.plugin.pro, PRO_UI) : []),
 		];
 	}
 	async setControlValue(key: string, value: unknown): Promise<void> {
