@@ -99,7 +99,7 @@ A check of citation targets in a selected folder is planned. This version checks
 
 ## Payment, account and network
 
-The core features are free. Pro features need a GitHub Sponsors sponsorship of theluckystrike: $5 a month or more, or $15 once. A total payment of $15 meets the payment requirement for Pro without further payment. Sign-in and the checks below still apply. Your notes stay readable and editable with or without Pro.
+The core features are free. Pro features need a GitHub Sponsors sponsorship of theluckystrike: $9 a month or more, or $29 once. A total payment of $29 meets the payment requirement for Pro without further payment. Sign-in and the checks below still apply. Your notes stay readable and editable with or without Pro.
 
 GitHub handles the payment. Sponsor at https://notemods.com/pro/go?p=local-citation-page-jump&s=readme. You need no account for the free features. Pro needs the GitHub account that sponsors.
 
