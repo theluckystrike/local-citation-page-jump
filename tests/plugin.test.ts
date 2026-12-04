@@ -140,3 +140,45 @@ describe('review defects', () => {
 		expect(resolveCitation('See [@Lee2020, p. 44] here.', 21, refs)).toMatchObject({ ok: true, page: 1 });
 	});
 });
+
+describe('defensive edge cases', () => {
+	const refs = [{ ...reference }];
+	it('handles non-string lines, NaN cursors, and malformed reference lists safely', () => {
+		expect(resolveCitation(null as never, 0, refs)).toEqual({ ok: false, code: 'unsupported-citation', paths: [] });
+		expect(resolveCitation('[@Lee2020, 44]', Number.NaN, refs)).toEqual({ ok: false, code: 'unsupported-citation', paths: [] });
+		expect(resolveCitation('[@Lee2020, 44]', 3, null as never)).toEqual({ ok: false, code: 'missing-reference', paths: [] });
+		expect(resolveCitation('[@Lee2020, 44]', 3, [null as never, { path: 123 as never, citekey: 'Lee2020', pdf: 'Papers/Lee.pdf', offset: 0 }, ...refs])).toMatchObject({ ok: true, page: 1 });
+	});
+	it('accepts a UTF-8 BOM before a bare key and CRLF line endings', () => {
+		expect(resolveCitation('\uFEFF@Lee2020\r', 2, refs)).toMatchObject({ ok: true, key: 'Lee2020', page: 1 });
+		expect(resolveCitation('[@Lee2020, p. 44]\r', 3, refs)).toMatchObject({ ok: true, key: 'Lee2020', page: 1 });
+	});
+	it('guards unsupportedContext against BOM, CRLF, and out-of-range or NaN lines', () => {
+		expect(unsupportedContext(['\uFEFF---\r', 'citekey: "@Lee2020"\r', '---\r', '[@Lee2020, 44]\r'], 1)).toBe(true);
+		expect(unsupportedContext(['\uFEFF---\r', 'title: Hello\r', '---\r', '[@Lee2020, 44]\r'], 3)).toBe(false);
+		expect(unsupportedContext(['\uFEFF```md\r', '[@Lee2020, 44]\r'], 1)).toBe(true);
+		expect(unsupportedContext(null as never, 0)).toBe(true);
+		expect(unsupportedContext(['[@Lee2020, 44]'], Number.NaN)).toBe(true);
+		expect(unsupportedContext(['[@Lee2020, 44]'], -1)).toBe(true);
+		expect(unsupportedContext(['[@Lee2020, 44]'], 5)).toBe(true);
+	});
+	it('normalizes Windows backslash reference folders and non-object settings', () => {
+		expect(normalizeSettings({ referenceFolder: '\\Refs\\Sub\\' })).toMatchObject({ referenceFolder: 'Refs/Sub' });
+		expect(normalizeSettings({ referenceFolder: 'Refs//Sub///' })).toMatchObject({ referenceFolder: 'Refs/Sub' });
+		expect(normalizeSettings('bad' as never)).toEqual(DEFAULT_SETTINGS);
+	});
+	it('clears dialogs and pro state in onunload and guards invalid editor cursors', async () => {
+		const t = setup();
+		const unbind = vi.fn();
+		const pro = { isPro: () => true, onChange: () => unbind } as never;
+		t.plugin.pro = pro;
+		bindPro(pro);
+		const invalidEditor = { getCursor: () => ({ line: -1, ch: Number.NaN }), getLine: () => undefined } as unknown as Editor;
+		const res = await t.plugin.runCitation(invalidEditor, false);
+		expect(res).toEqual({ ok: false, code: 'unsupported-citation', paths: [] });
+		t.plugin.onunload();
+		expect(t.plugin.pro).toBeNull();
+		expect(isPro()).toBe(false);
+		expect(unbind).toHaveBeenCalledOnce();
+	});
+});

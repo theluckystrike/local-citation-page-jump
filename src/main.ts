@@ -41,6 +41,9 @@ export default class LocalCitationPageJumpPlugin extends Plugin {
 	}
 	onunload(): void {
 		for (const modal of [...this.dialogs]) modal.close();
+		this.dialogs.clear();
+		this.settingTab = null;
+		this.pro = null;
 		resetPro();
 	}
 	async loadSettings(): Promise<void> {
@@ -60,11 +63,16 @@ export default class LocalCitationPageJumpPlugin extends Plugin {
 	}
 	/** Both commands use this path. No note write API is called. */
 	async runCitation(editor: Editor, preview: boolean): Promise<JumpResult> {
-		const cursor = editor.getCursor();
-		const lines = Array.from({ length: cursor.line + 1 }, (_, i) => editor.getLine(i));
+		const cursor = editor?.getCursor?.();
+		if (!cursor || !Number.isInteger(cursor.line) || cursor.line < 0 || !Number.isInteger(cursor.ch) || cursor.ch < 0) {
+			const invalid: JumpResult = { ok: false, code: 'unsupported-citation', paths: [] };
+			this.showResult(invalid);
+			return invalid;
+		}
+		const lines = Array.from({ length: cursor.line + 1 }, (_, i) => editor.getLine(i) ?? '');
 		let result: JumpResult = unsupportedContext(lines, cursor.line)
 			? { ok: false, code: 'unsupported-citation', paths: [] }
-			: resolveCitation(editor.getLine(cursor.line), cursor.ch, this.references());
+			: resolveCitation(lines[cursor.line] ?? '', cursor.ch, this.references());
 		if (result.ok && !this.targetExists(result)) result = { ok: false, code: 'invalid-pdf', paths: [result.reference] };
 		if (!result.ok || preview) this.showResult(result);
 		else await this.openTarget(result);

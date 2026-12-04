@@ -14,10 +14,12 @@ export const DEFAULT_SETTINGS: LocalCitationPageJumpSettings = {
 	referenceFolder: '', citekeyProperty: 'citekey', pdfProperty: 'pdf', offsetProperty: 'page-offset',
 };
 export function normalizeSettings(saved: Partial<LocalCitationPageJumpSettings> | null | undefined): LocalCitationPageJumpSettings {
-	const s = saved ?? {};
+	const s = saved && typeof saved === 'object' ? saved : {};
 	const property = (value: unknown, fallback: string) => typeof value === 'string' && value.trim() ? value.trim() : fallback;
 	return {
-		referenceFolder: typeof s.referenceFolder === 'string' ? s.referenceFolder.trim().replace(/^\/+|\/+$/g, '') : '',
+		referenceFolder: typeof s.referenceFolder === 'string'
+			? s.referenceFolder.replace(/\\/g, '/').trim().replace(/\/+/g, '/').replace(/^\/+|\/+$/g, '')
+			: '',
 		citekeyProperty: property(s.citekeyProperty, 'citekey'),
 		pdfProperty: property(s.pdfProperty, 'pdf'),
 		offsetProperty: property(s.offsetProperty, 'page-offset'),
@@ -41,7 +43,7 @@ export class LocalCitationPageJumpSettingTab extends PluginSettingTab {
 		];
 	}
 	async setControlValue(key: string, value: unknown): Promise<void> {
-		if (!(key in DEFAULT_SETTINGS)) return;
+		if (!Object.prototype.hasOwnProperty.call(DEFAULT_SETTINGS, key)) return;
 		this.plugin.settings = normalizeSettings({ ...this.plugin.settings, [key]: value });
 		await this.plugin.saveSettings();
 	}

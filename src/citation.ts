@@ -38,7 +38,7 @@ function inCode(line: string, start: number, end: number): boolean {
 
 /** Support a single bracketed key with a numeric locator, or a bare key. */
 export function parseCitation(line: string, cursor: number): Citation | Failure {
-	if (!Number.isInteger(cursor) || cursor < 0 || cursor > line.length) return fail('unsupported-citation');
+	if (typeof line !== 'string' || !Number.isInteger(cursor) || cursor < 0 || cursor > line.length) return fail('unsupported-citation');
 	const brackets = [...line.matchAll(/\[[^[\]]*\]/g)];
 	// The cursor can also stand just after the closing bracket.
 	const bracket = brackets.find((m) => cursor >= m.index && cursor < m.index + m[0].length)
@@ -61,7 +61,7 @@ export function parseCitation(line: string, cursor: number): Citation | Failure 
 		end = start + text.length;
 		// A malformed bracketed citation must not fall back to a bare key.
 		if (line.lastIndexOf('[', start) > line.lastIndexOf(']', start)) return fail('unsupported-citation');
-		if (cursor > end || (start > 0 && !/[\s(]/.test(line[start - 1]!))) return fail('unsupported-citation');
+		if (cursor > end || (start > 0 && !/[\s(\uFEFF]/.test(line[start - 1]!))) return fail('unsupported-citation');
 		// An unbracketed locator is not part of this supported grammar.
 		if (/^\s*,\s*(?:p{1,2}\.\s*)?(?:\d|[ivxlcdm])/i.test(line.slice(end))) return fail('unsupported-citation');
 	}
@@ -89,7 +89,8 @@ export function localPdfPath(value: unknown): string | null {
 export function resolveCitation(line: string, cursor: number, references: Reference[]): JumpResult {
 	const citation = parseCitation(line, cursor);
 	if ('ok' in citation) return citation;
-	const matches = references.filter((r) => typeof r.citekey === 'string' && r.citekey.trim() === citation.key);
+	const list = Array.isArray(references) ? references : [];
+	const matches = list.filter((r) => Boolean(r) && typeof r === 'object' && typeof r.path === 'string' && typeof r.citekey === 'string' && r.citekey.trim() === citation.key);
 	if (!matches.length) return fail('missing-reference');
 	if (matches.length > 1) return fail('ambiguous-reference', matches.map((r) => r.path).sort());
 	const ref = matches[0]!;
@@ -106,25 +107,33 @@ const INDENT = /^( {4}|\t)/;
 const LIST_ITEM = /^ {0,3}(?:[-+*]|\d{1,9}[.)])(?:\s|$)/;
 const NOT_PARAGRAPH = /^ {0,3}(?:#{1,6}(?:\s|$)|`{3,}|~{3,}|(?:[-*_]\s*){3,}$)/;
 
+function cleanLine(lines: string[], idx: number): string {
+	const raw = typeof lines[idx] === 'string' ? lines[idx] : '';
+	const noCr = raw.endsWith('\r') ? raw.slice(0, -1) : raw;
+	return idx === 0 && noCr.startsWith('\uFEFF') ? noCr.slice(1) : noCr;
+}
+
 /** An indented line is code only after a blank line or a block that is not a paragraph, and never inside a list item. */
 function indentedCode(lines: string[], i: number): boolean {
-	if (!INDENT.test(lines[i] ?? '')) return false;
+	if (!INDENT.test(cleanLine(lines, i))) return false;
 	let j = i - 1;
-	while (j >= 0 && (!lines[j]!.trim() || INDENT.test(lines[j]!))) j--;
+	while (j >= 0 && (!cleanLine(lines, j).trim() || INDENT.test(cleanLine(lines, j)))) j--;
 	if (j < 0) return true;
-	if (LIST_ITEM.test(lines[j]!)) return false;
+	const anchor = cleanLine(lines, j);
+	if (LIST_ITEM.test(anchor)) return false;
 	// Indented lines directly under a paragraph line continue that paragraph.
 	let r = i;
-	while (r > j + 1 && lines[r - 1]!.trim()) r--;
-	return r !== j + 1 || NOT_PARAGRAPH.test(lines[j]!);
+	while (r > j + 1 && cleanLine(lines, r - 1).trim()) r--;
+	return r !== j + 1 || NOT_PARAGRAPH.test(anchor);
 }
 
 /** Reject fenced code, frontmatter and indented code before parsing the current line. */
 export function unsupportedContext(lines: string[], cursorLine: number): boolean {
+	if (!Array.isArray(lines) || !Number.isInteger(cursorLine) || cursorLine < 0 || cursorLine >= lines.length) return true;
 	let fence: { char: string; length: number } | null = null;
-	let frontmatter = lines[0]?.trim() === '---';
+	let frontmatter = cleanLine(lines, 0).trim() === '---';
 	for (let i = 0; i <= cursorLine; i++) {
-		const line = lines[i] ?? '';
+		const line = cleanLine(lines, i);
 		if (frontmatter) {
 			if (i === cursorLine) return true;
 			if (i > 0 && /^(---|\.\.\.)\s*$/.test(line)) frontmatter = false;
