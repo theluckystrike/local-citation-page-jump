@@ -39,7 +39,7 @@ export class LocalCitationPageJumpSettingTab extends PluginSettingTab {
 			{ name: 'PDF property', desc: 'Exact vault path to a PDF, with the .pdf extension. Web URLs are refused.', control: { type: 'text', key: 'pdfProperty', defaultValue: 'pdf' } },
 			{ name: 'Page offset property', desc: 'Number property with an integer offset. A missing offset is zero.', control: { type: 'text', key: 'offsetProperty', defaultValue: 'page-offset' } },
 			{ name: 'Free v1', desc: 'The jump and preview commands are free. Folder maps and folder checks are planned. This version has no paid features. Do not sponsor to get those planned features.' },
-			{ name: 'Pro catalog value', visible: () => !this.plugin.pro || proNoticeKind(this.plugin.pro) === 'pitch', render: (setting: Setting) => { setting.settingEl.empty(); renderProValueCard(setting.settingEl, { pluginId: 'local-citation-page-jump', surface: 'settings', detail: PRO_UI.proSummary }); } }, ...(this.plugin.pro ? sponsorsSettingItems(this.plugin.pro, PRO_UI) : []),
+			{ name: 'Pro catalog value', visible: () => !this.plugin.pro || proNoticeKind(this.plugin.pro) === 'pitch', render: (setting: Setting) => { setting.settingEl.empty(); renderProValueCard(setting.settingEl, { pluginId: 'local-citation-page-jump', surface: 'settings', detail: PRO_UI.proSummary, proFeatures: ['Unlock planned per-folder citation property maps when Pro features ship', 'Unlock planned folder-wide citation target checks across reference sets', 'Immediate lifetime Pro access across all 278+ other NoteMods plugins today'] }); } }, ...(this.plugin.pro ? sponsorsSettingItems(this.plugin.pro, PRO_UI) : []),
 		];
 	}
 	async setControlValue(key: string, value: unknown): Promise<void> {
